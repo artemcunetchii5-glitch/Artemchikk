@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Магазин Аремчик</title>
+<meta name="claude:search" content="Мини-магазин на русском языке с двумя разделами: Товары и Настольные игры. Можно добавлять позиции в корзину, видеть итог и отправить заказ по SMS или позвонить. Светлая и тёмная тема. Похож на простой каталог с ценами и корзиной.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#f5f7f4; --card:#ffffff; --text:#1d2b26; --muted:#5d6b66; --accent:#1f7a5a; --accent-text:#ffffff; --line:#dbe3de;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#14201b; --card:#1d2d26; --text:#e8f0ec; --muted:#9db0a8; --accent:#4fc79a; --accent-text:#0d1a14; --line:#2d423a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14201b; --card:#1d2d26; --text:#e8f0ec; --muted:#9db0a8; --accent:#4fc79a; --accent-text:#0d1a14; --line:#2d423a;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Georgia,"Times New Roman",serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.8rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;font-family:system-ui,sans-serif}
+.delivery{margin:0 0 8px;font:600 1.05rem system-ui,sans-serif}
+nav{display:flex;gap:8px;margin-bottom:20px;font-family:system-ui,sans-serif}
+.call{display:inline-block;margin:0 0 16px;padding:12px 18px;background:var(--accent);color:var(--accent-text);border-radius:10px;text-decoration:none;font:600 1.05rem system-ui,sans-serif}
+button,.call{cursor:pointer}
+button:focus-visible,.call:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+nav button{flex:1;padding:12px 10px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;font-size:1rem}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+section[hidden]{display:none}
+h2{font-size:1.3rem;margin:0 0 12px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:1.05rem}
+li:last-child{border-bottom:none}
+.price{font-weight:700;white-space:nowrap}
+.ctl{display:flex;align-items:center;gap:10px;font-family:system-ui,sans-serif;min-width:104px;justify-content:flex-end}
+.ctl button{border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:8px 12px;font-size:.95rem;font-weight:600}
+.ctl button.step{width:38px;padding:8px 0;font-size:1.1rem}
+.ctl b{min-width:1.2em;text-align:center}
+#cart{margin-top:28px}
+#cart .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:1.05rem}
+#cart .row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+#cart .total{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;font-weight:700}
+#cart .empty{color:var(--muted);font-family:system-ui,sans-serif}
+#cart .call{margin:14px 8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Магазин Аремчик</h1>
+  <a class="call" href="tel:77560199">Заказать по телефону: 77560 199</a>
+  <p class="delivery">Забрать заказ: Тирасполь, Юбилейный</p>
+  <p class="sub">Выберите раздел</p>
+  <nav role="tablist">
+    <button role="tab" id="tab-goods" aria-selected="true" aria-controls="goods">Товары</button>
+    <button role="tab" id="tab-games" aria-selected="false" aria-controls="games">Настольные игры</button>
+  </nav>
+
+  <section id="goods" role="tabpanel" aria-labelledby="tab-goods">
+    <h2>Товары</h2>
+    <ul id="list-goods"></ul>
+  </section>
+
+  <section id="games" role="tabpanel" aria-labelledby="tab-games" hidden>
+    <h2>Настольные игры</h2>
+    <ul id="list-games"></ul>
+  </section>
+
+  <section id="cart" aria-live="polite">
+    <h2>Корзина</h2>
+    <div class="box" id="cart-box"></div>
+  </section>
+</main>
+<script>
+(function(){
+  var PHONE="77560199", SHOP="Магазин Аремчик";
+  var data={
+    goods:[["Клавиатура",10,12],["MacBook",7,7],["Телефон",4,4],["Планшет",4,4],["Apple Watch",4,4],["Ваша идея",15,15]],
+    games:[["Uno",30,30],["Домино",20,20],["Ваша идея",15,15]]
+  };
+  var qty={};
+
+  function fmt(lo,hi){return (lo===hi?lo:lo+"–"+hi)+" ₽";}
+  function el(tag,text,cls){var e=document.createElement(tag);if(text!==""&&text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
+  function btn(label,key,delta,cls,aria){
+    var b=el("button",label,cls);b.type="button";b.setAttribute("aria-label",aria);b.dataset.k=key+"|"+delta;
+    b.addEventListener("click",function(){
+      qty[key]=Math.max(0,(qty[key]||0)+delta);
+      render(key+"|"+delta);
+    });
+    return b;
+  }
+
+  function render(focusK){
+    var lines=[],lo=0,hi=0,count=0;
+    ["goods","games"].forEach(function(sec){
+      var ul=document.getElementById("list-"+sec);ul.textContent="";
+      data[sec].forEach(function(it,i){
+        var k=sec+i,q=qty[k]||0;
+        var li=document.createElement("li");
+        li.appendChild(el("span",it[0]));
+        li.appendChild(el("span",fmt(it[1],it[2]),"price"));
+        var ctl=el("span","","ctl");
+        if(q===0){
+          ctl.appendChild(btn("В корзину",k,1,"add","Добавить в корзину: "+it[0]));
+        }else{
+          ctl.appendChild(btn("−",k,-1,"step","Убрать одну штуку: "+it[0]));
+          ctl.appendChild(el("b",q));
+          ctl.appendChild(btn("+",k,1,"step","Добавить ещё одну штуку: "+it[0]));
+          lines.push([it[0],q,it[1]*q,it[2]*q]);
+          lo+=it[1]*q;hi+=it[2]*q;count+=q;
+        }
+        li.appendChild(ctl);
+        ul.appendChild(li);
+      });
+    });
+
+    var box=document.getElementById("cart-box");box.textContent="";
+    if(count===0){
+      box.appendChild(el("div","Корзина пуста. Добавьте товары выше.","empty"));
+    }else{
+      var text=SHOP+". Мой заказ:\n";
+      lines.forEach(function(l){
+        var r=el("div","","row");
+        r.appendChild(el("span",l[0]+" × "+l[1]));
+        r.appendChild(el("span",fmt(l[2],l[3])));
+        box.appendChild(r);
+        text+=l[0]+" × "+l[1]+" — "+fmt(l[2],l[3])+"\n";
+      });
+      var t=el("div","","row total");
+      t.appendChild(el("span","Итого"));
+      t.appendChild(el("span",fmt(lo,hi)));
+      box.appendChild(t);
+      text+="Итого: "+fmt(lo,hi)+"\nЗабрать заказ: Тирасполь, Юбилейный";
+      var sms=el("a","Отправить заказ по SMS","call");
+      sms.href="sms:"+PHONE+"?&body="+encodeURIComponent(text);
+      box.appendChild(sms);
+      var call=el("a","Позвонить","call");
+      call.href="tel:"+PHONE;
+      box.appendChild(call);
+    }
+    if(focusK){
+      var f=document.querySelector('[data-k="'+focusK+'"]')||document.querySelector('[data-k="'+focusK.split("|")[0]+'|1"]');
+      if(f)f.focus();
+    }
+  }
+
+  var tabs=document.querySelectorAll('[role="tab"]');
+  function show(id){
+    tabs.forEach(function(t){
+      var on=t.getAttribute("aria-controls")===id;
+      t.setAttribute("aria-selected",on?"true":"false");
+      document.getElementById(t.getAttribute("aria-controls")).hidden=!on;
+    });
+  }
+  tabs.forEach(function(t){
+    t.addEventListener("click",function(){show(t.getAttribute("aria-controls"));});
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
